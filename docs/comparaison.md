@@ -31,3 +31,22 @@ L'optimum est peut-être au-delà de 100. Il faut élargir la grille vers le hau
 
 **4. Pourquoi chercher sur le train seulement ?**
 Choisir les hyperparamètres, c'est déjà apprendre. Si on les choisit sur la validation, elle ne sert plus à choisir le seuil et le modèle de façon honnête. Si on les choisit sur le test, le score annoncé est optimiste, car le modèle a été réglé pour ces clients-là. La validation croisée sur le train suffit pour régler, et la validation puis le test restent des données jamais vues.
+
+## 3. Suivi MLflow : les 4 modèles (normalisation standard)
+
+Runs triés par `cout_val` (expérience `bank-marketing`) :
+
+| Run | seuil | cv_pr_auc | cout_val | cout_test | pr_auc (test) |
+|---|---|---|---|---|---|
+| hgb-standard | 0.10 | 0.428 | **28 395 €** | 28 650 € | 0.453 |
+| rf-standard | 0.15 | 0.418 | 29 685 € | 29 890 € | 0.445 |
+| logreg-standard | 0.10 | 0.390 | 32 185 € | 31 330 € | 0.407 |
+| knn-standard | 0.10 | 0.332 | 32 620 € | 33 120 € | 0.359 |
+
+Comme pour la partie 1, les coûts diffèrent un peu de ceux du sujet (hgb 28 800 €, rf 29 655 €, etc.), à cause de la colonne `a_un_credit`.
+
+**1. Quel modèle choisit-on, et pourquoi ?**
+**hgb**, au seuil 0,10. C'est la campagne la moins chère en validation : 28 395 €, soit 1 290 € de moins que rf, le 2e. Pour comparer, appeler les 9 042 clients de la validation coûterait 45 210 €, et n'appeler personne coûterait 1 058 × 50 = 52 900 €. hgb a aussi la meilleure PR AUC en validation croisée (0.428), donc le classement par coût et le classement par PR AUC sont d'accord. Le seuil est bas (0,10) parce qu'un client manqué coûte 10 fois plus cher qu'un appel : mieux vaut appeler large.
+
+**2. Pourquoi choisir sur cout_val et pas sur cout_test ?**
+Le test sert à **annoncer** le coût réel d'un modèle déjà choisi, sur des clients qu'il n'a jamais vus. Si on choisit le modèle (ou le seuil) d'après le test, on a utilisé le test pour décider, et le coût annoncé devient optimiste. Il n'existe plus de données neuves pour l'estimer honnêtement. Ici, cout_test (28 650 €) est proche de cout_val (28 395 €), ce qui confirme que le choix fait en validation se généralise.
