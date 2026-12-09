@@ -1,3 +1,4 @@
+import os 
 import pandas as pd  # pour annoter les types renvoyés
 from sklearn.model_selection import train_test_split  # coupe X et y au hasard, en deux
 
