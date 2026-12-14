@@ -65,3 +65,33 @@ Une version est figée : `version 2` désignera toujours ce hgb-là. Si on écri
 
 **2. Pourquoi le challenger doit-il être un autre type de modèle ?**
 Le challenger sert de solution de secours et de point de comparaison. Si c'était un 2e hgb, il aurait les mêmes faiblesses que le champion : il se tromperait sur les mêmes clients et se dégraderait de la même façon si les données changent. Un autre type de modèle (ici rf) apprend différemment, ce qui en fait un vrai plan B et une comparaison utile.
+
+## 5. Dérive et réentraînement continu (séance 4)
+
+`bank-full.csv` est rangé par date. Les 30 000 premiers clients forment l'historique, et les 15 211 suivants arrivent en 3 lots.
+
+| Lot | PSI age | PSI balance | PSI campaign | Verdict |
+|---|---|---|---|---|
+| lot_1 | 0.083 | 0.066 | 0.077 | pas de dérive |
+| lot_2 | 0.116 | 0.031 | 0.056 | pas de dérive |
+| lot_3 | 0.346 | 0.353 | 0.281 | **DÉRIVE** |
+
+Réentraînement après lot_3 : ancien modèle 43 100 €, nouveau modèle 17 140 €. Le nouveau devient donc **@champion** (version 5). Le sujet attend 44 450 € et 17 625 € : notre pipeline a une colonne de plus (`a_un_credit`), mais le nouveau modèle gagne de la même façon.
+
+**1. Le PSI de month dépasse 10 sur chaque lot. Pourquoi l'exclure ?**
+Chaque lot ne couvre que quelques mois : lot_1 va de février à mai, et lot_2 tient presque entièrement sur mai et juin. L'historique, lui, couvre toutes les saisons. Le PSI de `month` serait donc énorme à chaque lot, même si les clients n'ont pas changé : il mesure le calendrier, pas une dérive. Si on le gardait, l'alarme sonnerait en permanence, et on ne pourrait plus la croire.
+
+**2. Le contrat refuse-t-il lot_3 ? Erreur ou dérive ?**
+Notre contrat de la séance 2 accepte lot_3, parce qu'il autorise un âge de 18 à 100 ans. Le contrat du cours est sans doute plus strict sur l'âge : c'est la seule différence visible, et c'est cette règle qui refuse lot_3. Dans l'historique, l'âge maximum est 83 ans, alors que lot_3 contient des clients jusqu'à 95 ans, dont 5 de plus de 90 ans. Il ne s'agit pas d'une erreur : ce sont de vrais clients plus âgés. Dans lot_3, 18 % des clients ont plus de 60 ans, contre 0,2 % dans l'historique. La population ciblée a changé : c'est une **dérive**. La bonne réaction est donc de réentraîner le modèle, et peut-être d'élargir la règle du contrat, plutôt que de jeter les données.
+
+**3. Pourquoi ne pas juger le nouveau modèle sur tout lot_3 ?**
+Le nouveau modèle a appris sur la moitié `appris` de lot_3. Le juger sur tout lot_3 reviendrait à le noter en partie sur des clients qu'il a déjà vus : son coût serait trop bas, et la comparaison serait injuste envers l'ancien modèle. On juge donc les deux modèles sur l'autre moitié (`juge`), qu'aucun des deux n'a vue.
+
+**4. L'étape ② (la dérive) avec nos mots.**
+On compare la distribution de l'âge, du solde et du nombre d'appels entre l'historique, c'est-à-dire ce que le modèle en production a appris, et le dernier lot arrivé. Le PSI mesure l'écart entre les deux distributions, intervalle par intervalle (les déciles de l'historique). Il vaut 0 si les distributions sont identiques. Il y a dérive dès qu'une seule colonne dépasse 0,2. Seul lot_3 dérive : les trois colonnes y dépassent 0,28.
+
+**5. L'étape ③ (le réentraînement) avec nos mots.**
+On compare deux hgb. L'ancien a appris sur l'historique seul. Le nouveau a appris sur l'historique, lot_1, lot_2 et la moitié de lot_3. Les deux sont jugés sur les mêmes clients : l'autre moitié de lot_3, jamais vue, au même seuil métier de 0,10. Le nouveau devient @champion seulement s'il coûte moins cher que l'ancien. Sinon, il est seulement inscrit en @challenger, et la production ne change pas.
+
+**6. Les mêmes hyperparamètres que le champion du TP 3 ? Faut-il refaire la recherche ?**
+Non. `build_pipeline("hgb")` utilise les valeurs par défaut, `learning_rate = 0.1`, alors que le champion du TP 3 avait été réglé à `learning_rate = 0.05` par la recherche. Refaire la recherche à chaque réentraînement serait long, puisqu'il faut relancer toute la validation croisée, et le réentraînement automatique doit rester rapide et simple. En pratique, on garde des hyperparamètres fixes pour réentraîner, et on relance la recherche de temps en temps : quand le nouveau modèle ne bat plus l'ancien, ou quand la dérive est forte, comme ici. Le mieux serait de réutiliser les meilleurs paramètres trouvés au TP 3 plutôt que les valeurs par défaut.
